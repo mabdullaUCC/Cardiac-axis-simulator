@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cardiac axis simulator</title>
+<meta name="claude:search" content="Interactive ECG teaching page about the mean electrical axis of the heart. Turn a yellow arrow on a dial, by dragging or with a slider, and six limb lead traces redraw, with leads pointing the wrong way highlighted. Includes a self-test, a heartbeat animation and a short guide to normal, left, right and extreme axis. Looks like pink ECG paper.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbdcd6,#2a1114);--paper:light-dark(#fffaf8,#1c0b0d);--ink:light-dark(#2b0d12,#fbe9e5);--soft:light-dark(#6f3d42,#d9aba6);--grid:light-dark(#efa79d,#6d2b30);--line:light-dark(#d98d84,#7d3a40);--lead:light-dark(#5b45c9,#a99bff);--bad:light-dark(#b3121d,#ff8a86);--badbg:light-dark(#ffd3cf,#4d1519);--hint:light-dark(#875000,#ffc65c);--hintbg:light-dark(#ffedc2,#40300c);--ok:light-dark(#fff1c4,#4b3a12);--off:light-dark(#f3b9b0,#4a1f24);--good:light-dark(#176032,#7fdc9c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Archivo,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,44px) max(4vw,16px)}.in{max-width:1180px;margin:auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;font-weight:800;margin:0 0 8px}h2{font-size:28px;line-height:1.1;font-weight:800;margin:0 0 18px}h3{font-size:19px;margin:0 0 4px}p{margin:0;max-width:66ch}
+button{font:600 15px Archivo,system-ui,sans-serif;min-height:44px;padding:8px 14px;border:1.5px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+:focus-visible{outline:3px solid var(--lead);outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--bad);cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<main>
+<section class="band">
+<style>
+.sim{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px clamp(20px,4vw,56px);align-items:center;margin-top:14px}
+#dial{width:100%;max-width:480px;margin:auto;display:block;touch-action:none;cursor:grab}
+#dial text{font:600 14px Archivo,system-ui,sans-serif;fill:var(--ink)}#dial .deg{font-weight:400;font-size:12px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.lab{display:flex;justify-content:space-between;gap:12px;font-weight:600}
+#verdict{min-height:92px}#verdict b{display:block;font-size:26px;font-weight:800;line-height:1.15}
+#angOut{font-size:26px;font-weight:800;line-height:1}
+.strips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:20px}
+.strips svg{display:block;width:100%;background:var(--paper)}
+.strips .lab{font-size:15px}
+.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px 28px;margin-top:20px}
+@media(min-width:1050px){.strips{grid-template-columns:repeat(6,minmax(0,1fr))}}
+@media(max-width:600px){.sim,.more{grid-template-columns:minmax(0,1fr)}.strips{grid-template-columns:repeat(2,minmax(0,1fr))}#dial{max-width:320px}}
+</style>
+<div class="in">
+<h1>Cardiac axis simulator</h1>
+<p>Drag the yellow arrow or move the slider. The six limb leads redraw to match.</p>
+<div class="sim">
+<svg id="dial" viewBox="0 0 340 340" role="img" aria-label="Axis dial"></svg>
+<div style="display:grid;gap:16px">
+<div id="verdict" aria-live="polite" aria-atomic="true"></div>
+<div><div class="lab"><label for="ang">Axis direction</label><span id="angOut"></span></div><input type="range" id="ang" min="-179" max="180" value="40"></div>
+<div class="row" id="cats"></div>
+<div class="row"><button id="play">Play heartbeat</button><button id="quiz">Test me</button><button id="reset">Reset</button></div>
+</div>
+</div>
+<div class="strips" id="strips"></div>
+<div class="more">
+<div><div class="lab"><label for="mom">Moment in the heartbeat</label><span id="momOut"></span></div><input type="range" id="mom" min="0" max="640" step="2" value="0"></div>
+<div><div class="lab"><label for="amp">QRS height</label><span id="ampOut"></span></div><input type="range" id="amp" min="40" max="140" step="5" value="100"></div>
+<div><div class="lab"><label for="wid">QRS width</label><span id="widOut"></span></div><input type="range" id="wid" min="70" max="160" step="5" value="90"></div>
+</div>
+</div>
+</section>
+<section class="band" style="background:var(--paper)">
+<style>
+.quad{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px}
+.quad svg{width:100%;max-width:210px;display:block;margin-bottom:8px}.quad text{font:600 14px Archivo,system-ui,sans-serif;fill:var(--ink)}
+@media(max-width:860px){.quad{grid-template-columns:repeat(2,minmax(0,1fr))}}
+</style>
+<div class="in"><h2>Start with leads I and aVF</h2><div class="quad" id="quad"></div></div>
+</section>
+<section class="band">
+<style>
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px clamp(24px,5vw,64px)}
+.two div>p+h3{margin-top:18px}
+@media(max-width:600px){.two{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="in"><h2>What you are looking at</h2>
+<div class="two">
+<div>
+<h3>Yellow arrow</h3><p>The mean electrical axis: the average direction the signal travels as the ventricles activate. Its length is fixed, so only the direction matters.</p>
+<h3>Red line</h3><p>The direction and strength at one instant. Move the heartbeat slider and it swings round as the beat unfolds.</p>
+<h3>Purple lines</h3><p>The six limb leads. A lead records an upward QRS when the arrow points towards it, and a downward one when it points away.</p>
+</div>
+<div>
+<h3>Red and amber traces</h3><p>Red marks a lead pointing the wrong way: I or II down, or aVR up. Amber is a supporting clue, because III, aVL and aVF can point either way in a normal heart.</p>
+<h3>The equal lead</h3><p>Where the ups and downs of the QRS cancel out, the axis is at a right angle to that lead. Lead II sits at +60°, so it is equal at −30°, the cut-off for left axis deviation.</p>
+<h3>Swapped arm electrodes</h3><p>If lead I is completely upside down, P wave included, and aVR is upright, suspect swapped arm electrodes. This simulation does not model that.</p>
+</div>
+</div>
+<p style="margin-top:28px;color:var(--soft);font-size:14px">For learning only, not for reading a patient's ECG. The waveforms are simplified. Some books start right axis deviation at +100° or +110° instead of +90°, so follow your own course.</p>
+</div>
+</section>
+</main>
+<script>
+{
+const $=id=>document.getElementById(id),R=Math.PI/180,C=170,T0=.14,W=.64;
+const leads=[['I',0],['II',60],['III',120],['aVR',-150],['aVL',-30],['aVF',90]];
+const cats=[['Normal axis',-30,90,40],['Left axis deviation',-90,-30,-60],['Right axis deviation',90,180,110],['Extreme axis',-180,-90,-135]];
+let axis=40,amp=1,wid=90,quiz=false,playing=false,t=T0,last=0,said='';
+const catOf=a=>a>=-30&&a<=90?0:a>90?2:a>=-90?1:3;
+const fmt=a=>(a>0?'+':a<0?'−':'')+Math.abs(a)+'°';
+const pt=(a,r)=>[C+r*Math.cos(a*R),C+r*Math.sin(a*R)],P=(a,r)=>pt(a,r).map(v=>v.toFixed(1)).join(' ');
+const arrow=a=>{const c=Math.cos(a*R),s=Math.sin(a*R);return [[0,-6],[92,-6],[92,-16],[124,0],[92,16],[92,6],[0,6]].map(([x,y],i)=>(i?'L':'M')+(C+x*c-y*s).toFixed(1)+' '+(C+x*s+y*c).toFixed(1)).join('')+'Z'};
+const vec=x=>{
+  const k=wid/90;let X=0,Y=0;
+  for(const [m,s,a,d] of [[.2,.022,.15,60],[.405-.025*k,.008*k,.2*amp,axis+140],[.405,.011*k,amp,axis],[.405+.025*k,.008*k,.2*amp,axis-140],[.66,.04,.24,45]]){
+    const g=a*Math.exp(-((x-m)**2)/(2*s*s));X+=g*Math.cos(d*R);Y+=g*Math.sin(d*R)}
+  return [X,Y]};
+const val=(x,l)=>{const v=vec(x);return v[0]*Math.cos(l*R)+v[1]*Math.sin(l*R)};
+const flag=(n,q)=>{
+  if(!catOf(axis))return 0;
+  if(n==='aVR')q=-q;
+  return /^(I|II|aVR)$/.test(n)?(q<=-.1?2:q<.1?1:0):(q<=-.1?1:0)};
+$('dial').innerHTML=cats.map((c,i)=>`<path data-s="${i}" d="M${P(c[1],130)}A130 130 0 0 1 ${P(c[2],130)}L${P(c[2],94)}A94 94 0 0 0 ${P(c[1],94)}Z" fill="var(${i?'--off':'--ok'})" stroke="var(--ink)"/>`).join('')
+ +leads.map(([n,a])=>{const p=pt(a,150),e=pt(a,130);return `<path d="M${C} ${C}L${e}" stroke="var(--lead)" stroke-width="2.5"/><text x="${p[0]}" y="${p[1]-1}" text-anchor="middle">${n}</text><text class="deg" x="${p[0]}" y="${p[1]+13}" text-anchor="middle">${fmt(a)}</text>`}).join('')
+ +`<path id="mean" fill="#ffc400" stroke="#2b0d12" stroke-width="2" stroke-linejoin="round"/><path id="inst" stroke="#d3121f" stroke-width="5" stroke-linecap="round"/><circle cx="${C}" cy="${C}" r="6" fill="#2b0d12"/>`;
+let g='';for(let i=0;i<=16;i++)g+=`M${i*10} 0V90`;for(let i=0;i<=9;i++)g+=`M0 ${i*10}H160`;
+$('strips').innerHTML=leads.map(([n],i)=>`<div><div class="lab"><span>${n}</span><span id="n${i}"></span></div><svg id="s${i}" viewBox="0 0 160 90" role="img"><rect id="b${i}" width="160" height="90"/><path d="${g}" stroke="var(--grid)" stroke-width=".5" fill="none"/><path id="p${i}" fill="none" stroke="var(--ink)" stroke-width="1.8"/><path id="q${i}" fill="none" stroke-width="3.2" stroke-linejoin="round"/><circle id="d${i}" r="4" fill="#d3121f"/></svg></div>`).join('');
+$('cats').innerHTML=cats.map((c,i)=>`<button data-c="${i}">${c[0]}</button>`).join('');
+const mini=(up,x,n)=>`<path d="M${x} 45h22l5 ${up?-34:34} 5 ${up?34:-34}h22" fill="none" stroke="var(--${up?'ink':'bad'})" stroke-width="3" stroke-linejoin="round"/><text x="${x+27}" y="98" text-anchor="middle">${n}</text>`;
+$('quad').innerHTML=[[1,1,'Normal','Between 0° and +90°.'],[1,0,'Check lead II','II up is still normal, 0° to −30°. II down is left axis deviation, for example from left anterior fascicular block or an old inferior heart attack.'],[0,1,'Right axis deviation','For example from a thickened right ventricle or a large clot in the lungs. Can be normal in children and tall, thin adults.'],[0,0,'Extreme axis','Uncommon. Check the electrodes, then consider a rhythm starting in the ventricles.']].map(([a,b,h,x])=>`<div><svg viewBox="0 0 130 104" role="img" aria-label="Lead I ${a?'up':'down'}, aVF ${b?'up':'down'}">${mini(a,4,'I')}${mini(b,72,'aVF')}</svg><h3>${h}</h3><p>${x}</p></div>`).join('');
+const X=x=>(x-T0)/W*160,Y=v=>45-v*30;
+const path=(a,x0,x1,n)=>{let d='';for(let k=0;k<=n;k++){const x=x0+(x1-x0)*k/n;d+=(k?'L':'M')+X(x).toFixed(1)+' '+Y(val(x,a)).toFixed(1)}return d};
+const verdict=()=>{
+  const w=leads.filter(([n,a])=>flag(n,Math.cos((axis-a)*R))===2).map(l=>l[0]);
+  return `<b>${cats[catOf(axis)][0]}</b>`+(!catOf(axis)?'No leads point the wrong way.':w.length?`Wrong way: ${w.join(', ')}`:'Borderline. No lead has fully flipped yet.')};
+const marks=()=>{
+  leads.forEach(([n,a],i)=>{$('d'+i).setAttribute('cx',X(t));$('d'+i).setAttribute('cy',Y(val(t,a)))});
+  const v=vec(t),k=.05*wid/90;
+  $('inst').setAttribute('d',`M${C} ${C}L${C+v[0]*85} ${C+v[1]*85}`);
+  $('inst').style.visibility=quiz?'hidden':'visible';
+  $('mom').value=Math.round((t-T0)*1000);
+  $('momOut').textContent=t<.145?'Start':t<.27?'P wave':t<.405-k?'PR segment':t<=.405+k?'QRS':t<.56?'ST segment':t<.76?'T wave':'End'};
+const save=()=>window.claude?.hot?.snapshot?.(()=>({axis,amp,wid,quiz,t}));
+const draw=msg=>{
+  const c=catOf(axis),h=.055*wid/90;
+  $('mean').setAttribute('d',arrow(axis));$('mean').style.visibility=quiz?'hidden':'visible';
+  leads.forEach(([n,a],i)=>{
+    const q=Math.cos((axis-a)*R),f=quiz?0:flag(n,q),w=Math.abs(q)<.1?'Equal':q>0?'Up':'Down',r=f===2?'bad':'hint';
+    $('p'+i).setAttribute('d',path(a,T0,T0+W,320));
+    $('q'+i).setAttribute('d',f?path(a,.405-h,.405+h,90):'');$('q'+i).setAttribute('stroke',`var(--${r})`);
+    $('b'+i).setAttribute('fill',f?`var(--${r}bg)`:'none');
+    $('s'+i).style.outline=f===2?'3px solid var(--bad)':f?'2px solid var(--hint)':'1px solid var(--line)';
+    $('n'+i).textContent=w+(f===2?', wrong way':f?', clue':'');$('n'+i).style.color=f?`var(--${r})`:'var(--soft)';
+    $('s'+i).setAttribute('aria-label',`Lead ${n}: ${$('n'+i).textContent}`)});
+  document.querySelectorAll('[data-s]').forEach(e=>e.setAttribute('stroke-width',!quiz&&+e.dataset.s===c?4:1));
+  document.querySelectorAll('[data-c]').forEach(e=>e.setAttribute('aria-pressed',!quiz&&+e.dataset.c===c));
+  $('angOut').textContent=quiz?'?':fmt(axis);$('ang').value=quiz?0:axis;$('ang').setAttribute('aria-valuetext',quiz?'Hidden':axis+' degrees');
+  $('amp').value=Math.round(amp*100);$('ampOut').textContent=Math.round(amp*100)+'%';
+  $('wid').value=wid;$('widOut').textContent=wid+' ms'+(wid>=120?', wide':'');
+  $('dial').setAttribute('aria-label',quiz?'Axis dial, answer hidden':`Axis dial at ${axis} degrees, ${cats[c][0]}`);
+  const v=msg||(quiz?'<b>Which axis is this?</b>The arrow and highlights are hidden. Read the traces, then pick one of the four buttons.':verdict());
+  if(v!==said)$('verdict').innerHTML=said=v;
+  marks();save()};
+const set=a=>{quiz=false;$('quiz').textContent='Test me';axis=Math.round(a);if(axis<=-180)axis=180;draw()};
+const stop=()=>{playing=false;$('play').textContent='Play heartbeat'};
+$('ang').oninput=e=>set(+e.target.value);
+$('amp').oninput=e=>{amp=e.target.value/100;draw()};
+$('wid').oninput=e=>{wid=+e.target.value;draw()};
+$('mom').oninput=e=>{stop();t=T0+e.target.value/1000;marks();save()};
+$('reset').onclick=()=>{stop();amp=1;wid=90;t=T0;set(40)};
+$('cats').onclick=e=>{
+  const b=e.target.closest('[data-c]');if(!b)return;const i=+b.dataset.c;
+  if(!quiz)return set(cats[i][3]);
+  const ok=i===catOf(axis);quiz=false;$('quiz').textContent='Next question';
+  draw(`<span style="font-weight:800;color:var(--${ok?'good':'bad'})">${ok?'Correct':'Not quite'}</span>${verdict()}`)};
+$('quiz').onclick=()=>{const c=cats[Math.floor(Math.random()*4)];axis=Math.round(c[1]+10+Math.random()*(c[2]-c[1]-20));quiz=true;draw()};
+const D=$('dial');let drag=false;
+const mv=e=>{const r=D.getBoundingClientRect();set(Math.atan2(e.clientY-r.top-r.height/2,e.clientX-r.left-r.width/2)/R)};
+D.onpointerdown=e=>{drag=true;D.setPointerCapture(e.pointerId);mv(e)};
+D.onpointermove=e=>{if(drag)mv(e)};
+D.onpointerup=D.onpointercancel=()=>{drag=false};
+const tick=now=>{if(!playing)return;const dt=Math.min(50,now-last)/1000;last=now;t+=dt*(Math.abs(t-.405)<.055*wid/90?.035:.25);if(t>T0+W)t=T0;marks();requestAnimationFrame(tick)};
+$('play').onclick=()=>{if(playing)return stop();playing=true;$('play').textContent='Pause';last=performance.now();requestAnimationFrame(tick)};
+const start=d=>{if(d&&Number.isFinite(d.axis)){axis=d.axis;amp=d.amp;wid=d.wid;quiz=d.quiz;t=d.t}draw()};
+draw();
+const hot=window.claude?.hot;if(hot?.ready)hot.ready(start);else if(hot?.data)start(hot.data);
+}
+</script></body></html>
